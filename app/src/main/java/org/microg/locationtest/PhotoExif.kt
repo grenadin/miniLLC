@@ -65,8 +65,7 @@ class PhotoExif private constructor(
             return PhotoExif(
                 latitude = latLong?.get(0),
                 longitude = latLong?.get(1),
-                camera = listOfNotNull(exif.text(ExifInterface.TAG_MAKE), exif.text(ExifInterface.TAG_MODEL))
-                    .joinToString(" ").ifEmpty { null },
+                camera = cameraName(exif.text(ExifInterface.TAG_MAKE), exif.text(ExifInterface.TAG_MODEL)),
                 processingMethod = exif.text(ExifInterface.TAG_GPS_PROCESSING_METHOD),
                 horizontalError = exif.number(ExifInterface.TAG_GPS_H_POSITIONING_ERROR),
                 dop = exif.number(ExifInterface.TAG_GPS_DOP),
@@ -76,6 +75,14 @@ class PhotoExif private constructor(
                 gpsRaw = gps,
                 gpsAt = parse(gps, TimeZone.getTimeZone("UTC"))
             )
+        }
+
+        /** Some phones repeat the maker in the model name, e.g. "HUAWEI" + "HUAWEI Mate X6". */
+        private fun cameraName(make: String?, model: String?) = when {
+            make == null -> model
+            model == null -> make
+            model.startsWith(make, ignoreCase = true) -> model
+            else -> "$make $model"
         }
 
         private fun ExifInterface.text(tag: String) =
