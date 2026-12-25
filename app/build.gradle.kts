@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "org.microg.locationtest"
-        minSdk = 19
+        minSdk = 21
         targetSdk = 29
         versionCode = 3
         versionName = "1.1.1"
@@ -41,6 +41,9 @@ android {
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("org.osmdroid:osmdroid-android:6.1.18")
 }

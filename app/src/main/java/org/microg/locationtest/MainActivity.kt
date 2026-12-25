@@ -79,6 +79,13 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) showPhotoExif(uri)
     }
 
+    private lateinit var cameraPage: CameraPage
+    private var lastNetworkLocation: Location? = null
+
+    private val requestCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) cameraPage.open() else Toast.makeText(this, "Camera permission denied", Toast.LENGTH_SHORT).show()
+    }
+
     private lateinit var locationManager: LocationManager
 
     private val miniLLC = MiniLastLocationCapsule()
@@ -124,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
     private val networkListener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
+            lastNetworkLocation = Location(location)
             miniLLC.updateCoarseLocation(location)
             refreshPanels()
             writeLocationPair()
@@ -210,6 +218,13 @@ class MainActivity : AppCompatActivity() {
         btnOpenOsm.setOnClickListener { openPhotoOnOsm() }
         btnShareExif.setOnClickListener { sharePhotoExif() }
 
+        cameraPage = CameraPage(
+            this, gps = { miniLLC.lastFineLocation }, network = { lastNetworkLocation },
+            onPhoto = { uri, fixes -> writeRawLine("PHOTO ${displayName(uri)}\n$fixes") },
+            onShowPhoto = { uri, fixes -> showPhotoExif(uri, "When the shutter was pressed:\n$fixes") }
+        )
+        findViewById<View>(R.id.btnTakePhoto).setOnClickListener { requestCamera.launch(Manifest.permission.CAMERA) }
+
         btnTabMap.setOnClickListener { showPage(pageMap) }
         btnTabLog.setOnClickListener { showPage(pageLog) }
         btnTabPhoto.setOnClickListener { showPage(pagePhoto) }
@@ -240,7 +255,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showPhotoExif(uri: Uri) {
+    private fun showPhotoExif(uri: Uri, extra: String? = null) {
         val exif = try {
             PhotoExif.read(contentResolver, uri)
         } catch (e: Exception) {
@@ -248,7 +263,8 @@ class MainActivity : AppCompatActivity() {
             null
         }
         photoExif = exif
-        tvExif.text = exif?.report(displayName(uri)) ?: "Could not read this photo."
+        tvExif.text = exif?.let { listOfNotNull(it.report(displayName(uri)), extra).joinToString("\n\n") }
+            ?: "Could not read this photo."
         btnShareExif.visibility = if (exif != null) View.VISIBLE else View.GONE
         val visible = exif?.hasLocation == true
         btnOpenOsm.visibility = if (visible) View.VISIBLE else View.GONE
@@ -270,7 +286,7 @@ class MainActivity : AppCompatActivity() {
     private fun displayName(uri: Uri): String =
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
-        } ?: "-"
+        } ?: uri.lastPathSegment ?: "-"
 
     private fun openPhotoOnOsm() {
         val url = photoExif?.osmUrl ?: return
@@ -459,6 +475,7 @@ class MainActivity : AppCompatActivity() {
 
 
         updateStatus(bugLocation, fixLocation)
+        if (cameraPage.isOpen) cameraPage.updateFixes()
     }
 
     private fun updateMap(map: MapView, loc: Location, fillHex: String, strokeHex: String, markerRes: Int) {

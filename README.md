@@ -38,6 +38,8 @@ The app also includes a field-test recording mode: start a recording, walk/drive
 
 The **Photo** tab reads the position stored inside a photo (EXIF) and shows it on OpenStreetMap, together with the positioning method, error and the age of the fix when the camera recorded them. Use it to tell whether a wrong pin in a gallery app comes from the file itself or from how the gallery displays it. Pick the original file: chat apps often remove the location.
 
+**Camera** in the same tab opens a full-screen camera with ultra-wide (W), 1x, 2x, 4x and 10x zoom, as far as the phone lets other apps zoom. It shows the live GPS and network fixes before the shot, saves the fix with its real accuracy and time in the photo, and reports both fixes as they were when the shutter was pressed. Take the same shot with the phone's own camera app to compare the positions. Photos are saved in `Pictures/miniLLC`.
+
 ## What this app does *not* prove
 
 This is a reproduction of the *mechanism*, not a patched build of GmsCore itself. It doesn't account for the additional logic in the real `LastLocationCapsule` (time-coarsing, cliffs, persistence to disk), and it hasn't been tested for side effects a real fix might have elsewhere in GmsCore. It's meant to make the question concrete, not to claim the fix is safe or that the current behavior is a bug rather than a deliberate design choice.
@@ -50,6 +52,9 @@ app/src/main/java/org/microg/locationtest/
 ├── MiniLastLocationCapsule.kt   — mirrors GmsCore's fine/coarse split
 ├── CodeSnippets.kt              — the two code paths shown side by side in-app
 ├── PhotoExif.kt                 — reads the location tags of a photo
+├── CameraPage.kt                — full-screen camera page and the location fixes of each shot
+├── PhotoCamera.kt               — takes the photo and saves the location in it
+├── ViewfinderLayout.kt          — 3:4 preview with grid lines
 ├── MapSync.kt                   — keeps the two maps in sync (pan/zoom)
 └── PulseOverlay.kt              — ripple animation for network-derived fixes
 ```
