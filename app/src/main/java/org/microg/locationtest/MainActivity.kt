@@ -3,6 +3,8 @@ package org.microg.locationtest
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.graphics.Color
 import android.location.Location
 import android.location.LocationListener
@@ -19,6 +21,7 @@ import android.view.ViewGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -62,6 +65,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnDelete: TextView
     private lateinit var tvLogViewer: TextView
     private lateinit var scrollLogViewer: ScrollView
+
+    private lateinit var pagePhoto: View
+    private lateinit var btnTabPhoto: TextView
+    private lateinit var btnOpenOsm: View
+    private lateinit var btnShareExif: View
+    private lateinit var tvExif: TextView
+    private lateinit var mapPhoto: MapView
+    private var photoExif: PhotoExif? = null
+
+    // The system file picker keeps EXIF; the Android photo picker removes the location.
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) showPhotoExif(uri)
+    }
 
     private lateinit var locationManager: LocationManager
 
@@ -183,8 +199,20 @@ class MainActivity : AppCompatActivity() {
             toggleCodePanel(codePanelFix)
         }
 
-        btnTabMap.setOnClickListener { showPage(isMap = true) }
-        btnTabLog.setOnClickListener { showPage(isMap = false) }
+        pagePhoto = findViewById(R.id.pagePhoto)
+        btnTabPhoto = findViewById(R.id.btnTabPhoto)
+        btnOpenOsm = findViewById(R.id.btnOpenOsm)
+        btnShareExif = findViewById(R.id.btnShareExif)
+        tvExif = findViewById(R.id.tvExif)
+        mapPhoto = findViewById(R.id.mapPhoto)
+        setupMap(mapPhoto)
+        findViewById<View>(R.id.btnPickPhoto).setOnClickListener { pickPhoto.launch(arrayOf("image/*")) }
+        btnOpenOsm.setOnClickListener { openPhotoOnOsm() }
+        btnShareExif.setOnClickListener { sharePhotoExif() }
+
+        btnTabMap.setOnClickListener { showPage(pageMap) }
+        btnTabLog.setOnClickListener { showPage(pageLog) }
+        btnTabPhoto.setOnClickListener { showPage(pagePhoto) }
 
         btnRecord.setOnClickListener { startRecording() }
         findViewById<View>(R.id.btnStopRecording).setOnClickListener { stopRecording() }
@@ -204,12 +232,62 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Switches between the map-comparison page and the live log page; recording keeps running either way. */
-    private fun showPage(isMap: Boolean) {
-        pageMap.visibility = if (isMap) View.VISIBLE else View.GONE
-        pageLog.visibility = if (isMap) View.GONE else View.VISIBLE
-        btnTabMap.setTextColor(Color.parseColor(if (isMap) "#58A6FF" else "#C9D1D9"))
-        btnTabLog.setTextColor(Color.parseColor(if (isMap) "#C9D1D9" else "#58A6FF"))
+    /** Switches between the map-comparison, live log and photo pages; recording keeps running on all of them. */
+    private fun showPage(selected: View) {
+        for ((page, tab) in listOf(pageMap to btnTabMap, pageLog to btnTabLog, pagePhoto to btnTabPhoto)) {
+            page.visibility = if (page === selected) View.VISIBLE else View.GONE
+            tab.setTextColor(Color.parseColor(if (page === selected) "#58A6FF" else "#C9D1D9"))
+        }
+    }
+
+    private fun showPhotoExif(uri: Uri) {
+        val exif = try {
+            PhotoExif.read(contentResolver, uri)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read EXIF", e)
+            null
+        }
+        photoExif = exif
+        tvExif.text = exif?.report(displayName(uri)) ?: "Could not read this photo."
+        btnShareExif.visibility = if (exif != null) View.VISIBLE else View.GONE
+        val visible = exif?.hasLocation == true
+        btnOpenOsm.visibility = if (visible) View.VISIBLE else View.GONE
+        mapPhoto.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        mapPhoto.overlays.removeAll { it is Marker }
+        if (!visible) return
+        val point = GeoPoint(exif!!.latitude!!, exif.longitude!!)
+        mapPhoto.overlays.add(Marker(mapPhoto).apply {
+            position = point
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.ic_marker_photo)
+            title = "Photo position (EXIF)"
+        })
+        mapPhoto.controller.setZoom(18.0)
+        mapPhoto.controller.setCenter(point)
+        mapPhoto.invalidate()
+    }
+
+    private fun displayName(uri: Uri): String =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        } ?: "-"
+
+    private fun openPhotoOnOsm() {
+        val url = photoExif?.osmUrl ?: return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, "No browser found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun sharePhotoExif() {
+        val exif = photoExif ?: return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, listOfNotNull(tvExif.text, exif.osmUrl).joinToString("\n"))
+        }
+        startActivity(Intent.createChooser(intent, "Share photo position"))
     }
 
     private fun setupMap(map: MapView): ScaleBarOverlay {
@@ -452,8 +530,8 @@ class MainActivity : AppCompatActivity() {
         tvStatus.setBackgroundColor(if (hasBug) Color.parseColor("#B71C1C") else Color.parseColor("#212121"))
     }
 
-    override fun onResume() { super.onResume(); mapBug.onResume(); mapFix.onResume() }
-    override fun onPause() { super.onPause(); mapBug.onPause(); mapFix.onPause() }
+    override fun onResume() { super.onResume(); mapBug.onResume(); mapFix.onResume(); mapPhoto.onResume() }
+    override fun onPause() { super.onPause(); mapBug.onPause(); mapFix.onPause(); mapPhoto.onPause() }
 
     override fun onDestroy() {
         super.onDestroy()

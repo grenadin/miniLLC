@@ -34,6 +34,10 @@ Both panels update from the same location stream in real time, so any divergence
 
 The app also includes a field-test recording mode: start a recording, walk/drive around, stop, and export a paired log (`lastCoarseLocation [...]` / `lastFineLocation [...]`) for later analysis.
 
+### Photo tab
+
+The **Photo** tab reads the position stored inside a photo (EXIF) and shows it on OpenStreetMap, together with the positioning method, error and the age of the fix when the camera recorded them. Use it to tell whether a wrong pin in a gallery app comes from the file itself or from how the gallery displays it. Pick the original file: chat apps often remove the location.
+
 ## What this app does *not* prove
 
 This is a reproduction of the *mechanism*, not a patched build of GmsCore itself. It doesn't account for the additional logic in the real `LastLocationCapsule` (time-coarsing, cliffs, persistence to disk), and it hasn't been tested for side effects a real fix might have elsewhere in GmsCore. It's meant to make the question concrete, not to claim the fix is safe or that the current behavior is a bug rather than a deliberate design choice.
@@ -45,6 +49,7 @@ app/src/main/java/org/microg/locationtest/
 ├── MainActivity.kt              — location handling, maps, recording, UI
 ├── MiniLastLocationCapsule.kt   — mirrors GmsCore's fine/coarse split
 ├── CodeSnippets.kt              — the two code paths shown side by side in-app
+├── PhotoExif.kt                 — reads the location tags of a photo
 ├── MapSync.kt                   — keeps the two maps in sync (pan/zoom)
 └── PulseOverlay.kt              — ripple animation for network-derived fixes
 ```
