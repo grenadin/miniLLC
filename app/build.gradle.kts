@@ -12,8 +12,8 @@ android {
         applicationId = "org.microg.locationtest"
         minSdk = 21
         targetSdk = 29
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2"
     }
 
     buildTypes {
