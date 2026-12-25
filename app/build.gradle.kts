@@ -12,14 +12,21 @@ android {
         applicationId = "org.microg.locationtest"
         minSdk = 19
         targetSdk = 29
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Same key as the published v1.0 APK, so it can be updated in place.
+            signingConfig = signingConfigs.getByName("debug")
         }
+    }
+
+    lint {
+        // Google Play rule; this app is only distributed on GitHub.
+        disable += "ExpiredTargetSdkVersion"
     }
 
     compileOptions {
