@@ -312,7 +312,9 @@ class MainActivity : AppCompatActivity() {
     @Suppress("MissingPermission")
     private fun startUpdates() {
         locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gpsListener)
-        locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, networkListener)
+        if (LocationManager.NETWORK_PROVIDER in locationManager.allProviders) {
+            locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1000L, 0f, networkListener)
+        }
         handler.post(tickRunnable)
     }
 
